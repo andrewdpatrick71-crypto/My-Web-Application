@@ -268,7 +268,33 @@ async function startServer() {
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: false,
+        watch: null,
+      },
+      plugins: [
+        {
+          name: 'disable-vite-client-ws',
+          transform(code, id) {
+            if (!id.replace(/\\/g, '/').endsWith('/vite/dist/client/client.mjs')) {
+              return null;
+            }
+            const startMarker = 'const transport = normalizeModuleRunnerTransport(';
+            const endMarker = 'let willUnload = false;';
+            const startIdx = code.indexOf(startMarker);
+            const endIdx = code.indexOf(endMarker, startIdx);
+            if (startIdx === -1 || endIdx === -1) {
+              return null;
+            }
+            return (
+              code.slice(0, startIdx) +
+              'const transport = normalizeModuleRunnerTransport({ async connect() {}, async disconnect() {}, send() {} });' +
+              code.slice(endIdx)
+            );
+          },
+        },
+      ],
       appType: 'spa',
     });
     app.use(vite.middlewares);
