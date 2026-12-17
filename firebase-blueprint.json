@@ -1,0 +1,349 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account preferences and cumulative writing usage counters.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "defaultLanguage": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "defaultTone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "defaultLength": {
+          "type": "string",
+          "enum": ["short", "medium", "long", "custom"],
+          "maxLength": 20
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "maxLength": 10
+        },
+        "preferredModel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "totalWordsGenerated": {
+          "type": "number"
+        },
+        "totalCharsGenerated": {
+          "type": "number"
+        },
+        "favoriteToolIds": {
+          "type": "array",
+          "description": "Up to 120 favorite tool IDs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "defaultLanguage",
+        "defaultTone",
+        "defaultLength",
+        "theme",
+        "preferredModel",
+        "totalWordsGenerated",
+        "totalCharsGenerated",
+        "favoriteToolIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "User folder for organizing writing documents.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "color", "createdAt", "updatedAt"]
+    },
+    "Document": {
+      "title": "Document",
+      "description": "Saved writing document created in editor, tools, or long-form workflow.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "contentHtml": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "contentText": {
+          "type": "string",
+          "maxLength": 250000
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "folderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "toolId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "wordCount": {
+          "type": "number"
+        },
+        "charCount": {
+          "type": "number"
+        },
+        "isFavorite": {
+          "type": "boolean"
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "contentHtml",
+        "contentText",
+        "category",
+        "folderId",
+        "toolId",
+        "wordCount",
+        "charCount",
+        "isFavorite",
+        "isDeleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Private WriteCraft Assistant conversation thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "messageCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "lastMessagePreview",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual turn inside a WriteCraft Assistant conversation.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "maxLength": 20
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "role", "content", "createdAt"]
+    },
+    "GenerationRecord": {
+      "title": "GenerationRecord",
+      "description": "History entry for AI tool content generations.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "toolName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "promptSummary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "outputs": {
+          "type": "array",
+          "description": "Up to 5 generated output variations."
+        },
+        "wordCount": {
+          "type": "number"
+        },
+        "charCount": {
+          "type": "number"
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "tone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "toolId",
+        "toolName",
+        "category",
+        "promptSummary",
+        "outputs",
+        "wordCount",
+        "charCount",
+        "language",
+        "tone",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, settings, and usage stats keyed by Firebase Auth UID."
+    },
+    "/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "User-owned document organization folders."
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/Document" },
+      "description": "User-owned writing documents and drafts."
+    },
+    "/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User-owned WriteCraft Assistant conversation threads."
+    },
+    "/conversations/{convId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user-owned conversation."
+    },
+    "/generations/{genId}": {
+      "schema": { "$ref": "#/entities/GenerationRecord" },
+      "description": "User-owned AI tool generation history."
+    }
+  }
+}

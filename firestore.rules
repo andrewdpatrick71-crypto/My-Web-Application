@@ -1,0 +1,283 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'defaultLanguage', 'defaultTone',
+          'defaultLength', 'theme', 'preferredModel', 'totalWordsGenerated',
+          'totalCharsGenerated', 'favoriteToolIds', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'defaultLanguage', 'defaultTone',
+          'defaultLength', 'theme', 'preferredModel', 'totalWordsGenerated',
+          'totalCharsGenerated', 'favoriteToolIds', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isValidString(data.displayName, 0, 120) &&
+        isValidString(data.email, 0, 180) &&
+        (!('photoURL' in data) || isValidString(data.photoURL, 0, 600)) &&
+        isValidString(data.defaultLanguage, 1, 40) &&
+        isValidString(data.defaultTone, 1, 40) &&
+        data.defaultLength in ['short', 'medium', 'long', 'custom'] &&
+        data.theme in ['light', 'dark'] &&
+        isValidString(data.preferredModel, 1, 60) &&
+        data.totalWordsGenerated is number && data.totalWordsGenerated >= 0 &&
+        data.totalCharsGenerated is number && data.totalCharsGenerated >= 0 &&
+        data.favoriteToolIds is list &&
+        data.favoriteToolIds.size() <= 120 &&
+        (data.favoriteToolIds.size() == 0 || (data.favoriteToolIds[0] is string && data.favoriteToolIds[0].size() <= 80)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFolder(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'color', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'color', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidString(data.name, 1, 80) &&
+        isValidString(data.color, 1, 30) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDocument(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'contentHtml', 'contentText', 'category',
+          'folderId', 'toolId', 'wordCount', 'charCount', 'isFavorite',
+          'isDeleted', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'contentHtml', 'contentText', 'category',
+          'folderId', 'toolId', 'wordCount', 'charCount', 'isFavorite',
+          'isDeleted', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.contentHtml, 0, 350000) &&
+        isValidString(data.contentText, 0, 250000) &&
+        isValidString(data.category, 0, 60) &&
+        isValidString(data.folderId, 0, 128) &&
+        isValidString(data.toolId, 0, 80) &&
+        data.wordCount is number && data.wordCount >= 0 &&
+        data.charCount is number && data.charCount >= 0 &&
+        data.isFavorite is bool &&
+        data.isDeleted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidString(data.title, 1, 160) &&
+        isValidString(data.lastMessagePreview, 0, 300) &&
+        data.messageCount is number && data.messageCount >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['ownerId', 'role', 'content', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'role', 'content', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.role in ['user', 'assistant'] &&
+        isValidString(data.content, 1, 60000) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGenerationRecord(data) {
+      return data.keys().hasAll([
+          'ownerId', 'toolId', 'toolName', 'category', 'promptSummary',
+          'outputs', 'wordCount', 'charCount', 'language', 'tone', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'toolId', 'toolName', 'category', 'promptSummary',
+          'outputs', 'wordCount', 'charCount', 'language', 'tone', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidString(data.toolId, 1, 80) &&
+        isValidString(data.toolName, 1, 120) &&
+        isValidString(data.category, 0, 60) &&
+        isValidString(data.promptSummary, 0, 400) &&
+        data.outputs is list &&
+        data.outputs.size() >= 1 && data.outputs.size() <= 5 &&
+        data.outputs[0] is string && data.outputs[0].size() <= 60000 &&
+        data.wordCount is number && data.wordCount >= 0 &&
+        data.charCount is number && data.charCount >= 0 &&
+        isValidString(data.language, 1, 40) &&
+        isValidString(data.tone, 1, 40) &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoURL', 'defaultLanguage', 'defaultTone',
+          'defaultLength', 'theme', 'preferredModel', 'totalWordsGenerated',
+          'totalCharsGenerated', 'favoriteToolIds', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+
+    match /folders/{folderId} {
+      allow get: if isSignedIn() && isValidId(folderId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(folderId) &&
+        isValidFolder(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(folderId) &&
+        existing().ownerId == request.auth.uid &&
+        isValidFolder(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(folderId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /documents/{docId} {
+      allow get: if isSignedIn() && isValidId(docId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(docId) &&
+        isValidDocument(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(docId) &&
+        existing().ownerId == request.auth.uid &&
+        isValidDocument(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'contentHtml', 'contentText', 'category', 'folderId',
+            'toolId', 'wordCount', 'charCount', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['isDeleted', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['folderId', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(docId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /conversations/{convId} {
+      allow get: if isSignedIn() && isValidId(convId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(convId) &&
+        isValidConversation(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(convId) &&
+        existing().ownerId == request.auth.uid &&
+        isValidConversation(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'messageCount', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(convId) && existing().ownerId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+          isValidId(convId) &&
+          isValidId(messageId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/conversations/$(convId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn() &&
+          isValidId(convId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/conversations/$(convId)).data.ownerId == request.auth.uid;
+        allow create: if isVerified() &&
+          isValidId(convId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/conversations/$(convId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerified() &&
+          isValidId(convId) &&
+          isValidId(messageId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/conversations/$(convId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    match /generations/{genId} {
+      allow get: if isSignedIn() && isValidId(genId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() &&
+        isValidId(genId) &&
+        isValidGenerationRecord(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(genId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "WriteCraft AI",
+  "description": "AI-powered content creation, long-form article, SEO, and copywriting workspace built with Google Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
