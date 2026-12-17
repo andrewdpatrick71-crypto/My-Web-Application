@@ -7,6 +7,7 @@ const ALLOWED_TEXT_MODELS = new Set([
 ]);
 
 let cachedClient: GoogleGenAI | null = null;
+let cachedApiKey = '';
 
 export function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -18,13 +19,25 @@ export function getGeminiClient(): GoogleGenAI {
     err.code = 'MISSING_API_KEY';
     throw err;
   }
-  if (!cachedClient) {
+  if (!cachedClient || cachedApiKey !== apiKey) {
     cachedClient = new GoogleGenAI({
       apiKey,
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
     });
+    cachedApiKey = apiKey;
   }
   return cachedClient;
+}
+
+function parseJsonResponse<T>(rawText: string | undefined, fallback: T): T {
+  if (!rawText) return fallback;
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  if (!cleaned) return fallback;
+  return JSON.parse(cleaned) as T;
 }
 
 export function resolveModel(requested?: string): string {
@@ -50,6 +63,14 @@ export function classifyGeminiError(error: unknown): {
       status: 400,
       code: 'API_KEY_INVALID',
       message: 'The configured Gemini API key appears invalid. Please verify it in Settings > Secrets.',
+    };
+  }
+  if (lower.includes('free tier is not available') || lower.includes('billing')) {
+    return {
+      status: 403,
+      code: 'BILLING_REQUIRED',
+      message:
+        'The Gemini API free tier is not available for the configured API key project. Please enable billing or select a paid-tier key in Settings > Secrets.',
     };
   }
   if (lower.includes('permission_denied') || lower.includes('403')) {
@@ -197,8 +218,9 @@ export async function generateToolContent(params: GenerateToolParams): Promise<{
     })
   );
 
-  const raw = interaction.output_text?.trim() || '{"variations":[]}';
-  const parsed = JSON.parse(raw) as { variations?: string[] };
+  const parsed = parseJsonResponse<{ variations?: string[] }>(interaction.output_text, {
+    variations: [],
+  });
   const outputs = (parsed.variations || [])
     .map((item) => String(item).trim())
     .filter(Boolean);
@@ -312,9 +334,7 @@ export async function runLongFormStep(params: LongFormParams): Promise<Record<st
         },
       })
     );
-    const parsed = JSON.parse(interaction.output_text?.trim() || '{"titles":[]}') as {
-      titles?: string[];
-    };
+    const parsed = parseJsonResponse<{ titles?: string[] }>(interaction.output_text, { titles: [] });
     return { titles: parsed.titles || [], modelUsed: model };
   }
 
@@ -361,14 +381,14 @@ export async function runLongFormStep(params: LongFormParams): Promise<Record<st
         },
       })
     );
-    const parsed = JSON.parse(interaction.output_text?.trim() || '{"sections":[]}') as {
+    const parsed = parseJsonResponse<{
       sections?: Array<{
         heading: string;
         subheadings: string[];
         notes: string;
         targetWords: number;
       }>;
-    };
+    }>(interaction.output_text, { sections: [] });
     return { sections: parsed.sections || [], modelUsed: model };
   }
 
@@ -530,7 +550,7 @@ export async function runSeoAssistant(params: SeoParams): Promise<Record<string,
     })
   );
 
-  const analysis = JSON.parse(interaction.output_text?.trim() || '{}');
+  const analysis = parseJsonResponse<Record<string, unknown>>(interaction.output_text, {});
   return { analysis, modelUsed: model };
 }
 

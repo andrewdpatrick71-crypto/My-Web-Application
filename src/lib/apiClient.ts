@@ -17,9 +17,11 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
   });
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) {
-    const err = new Error(
-      (data.error as string) || `Request failed with status ${response.status}`
-    ) as Error & { code?: string };
+    const fallbackMsg =
+      response.status === 404 && !data.error
+        ? 'AI backend route (/api/*) not found (404). WriteCraft AI requires its Node.js server to run Gemini generation—static hosts like GitHub Pages cannot serve /api/* routes. Publish via AI Studio or a Node.js host.'
+        : `Request failed with status ${response.status}`;
+    const err = new Error((data.error as string) || fallbackMsg) as Error & { code?: string };
     err.code = data.code as string | undefined;
     throw err;
   }
